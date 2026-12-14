@@ -37,7 +37,10 @@ cat > overlay/overlay.json <<EOF
     "$GOROOT/src/cmd/go/internal/lockedfile/internal/filelock/filelock_other.go": "$here/filelock_other.go",
     "$GOROOT/src/os/exec/lp_wasm.go": "$here/lp_wasm.go",
     "$GOROOT/src/cmd/internal/sys/args.go": "$here/args.go",
-    "$GOROOT/src/cmd/go/internal/cfg/buildp_js.go": "$here/buildp_js.go"
+    "$GOROOT/src/cmd/go/internal/cfg/buildp_js.go": "$here/buildp_js.go",
+    "$GOROOT/src/cmd/go/internal/vnet/vnet_js.go": "$here/vnet_js.go",
+    "$GOROOT/src/cmd/go/proxy_js.go": "$here/proxy_js.go",
+    "$GOROOT/src/cmd/go/roots_js.go": "$here/roots_js.go"
   }
 }
 EOF
