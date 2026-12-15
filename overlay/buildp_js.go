@@ -96,14 +96,16 @@ const buildPCap = 4
 // at once, or 1 when it cannot run any of them off the page thread.
 func browserBuildP() int {
 	// The gate has to match syscall.offThread exactly, because that is what
-	// actually decides where a child lands. Off-thread children need a
-	// SharedArrayBuffer for the fsbridge channel, and browsers only hand one to
-	// a cross-origin-isolated page; without isolation every child runs ON the
-	// page thread, one at a time. A -p above 1 would then be actively harmful —
-	// cmd/go would start N action goroutines that each block the single thread
-	// in turn, adding scheduling churn to a build that cannot overlap anyway.
+	// actually decides where a child lands. Off-thread children reach jsfs
+	// through fsbridge: a SharedArrayBuffer channel on a cross-origin-isolated
+	// page, else its MessagePort bridge (fsbridge.serveAsync). Without either
+	// every child runs ON the page thread, one at a time. A -p above 1 would
+	// then be actively harmful — cmd/go would start N action goroutines that
+	// each block the single thread in turn, adding scheduling churn to a build
+	// that cannot overlap anyway.
 	g := js.Global()
-	if !g.Get("crossOriginIsolated").Truthy() || !g.Get("fsbridge").Truthy() {
+	fsbridge := g.Get("fsbridge")
+	if !fsbridge.Truthy() || !(g.Get("crossOriginIsolated").Truthy() || fsbridge.Get("serveAsync").Truthy()) {
 		return 1
 	}
 	if proc := g.Get("proc"); !proc.Truthy() || !proc.Get("spawnWorker").Truthy() {

@@ -366,16 +366,18 @@ var (
 // in a Worker, where a long compile no longer blocks the page.
 //
 // The list is a whitelist rather than a default because a worker child has this
-// tab's filesystem but NOT its vnet: it reaches jsfs over a blocking channel,
-// while the page-global port table stays on the page thread. cmd/go itself
-// fetches modules, so it must keep running there. Its stdin also reads EOF off
-// thread, which these three never use.
+// tab's filesystem but cannot listen on its vnet: it reaches jsfs through
+// fsbridge, while the page-global port table stays on the page thread. cmd/go
+// itself may run in a worker too (bottle's proc then starts these children
+// from the page and lends it vnet for dialing), but that is the embedder's
+// choice, not this file's.
 var offThreadTools = map[string]bool{"compile": true, "link": true, "asm": true, "vet": true}
 
 // offThread reports whether this child should run in a Worker: an eligible
-// tool, on a page that loaded fsbridge.js and is cross-origin isolated. Where
-// any of that is missing the child runs on the page thread instead — same
-// result, same output, only a busy main thread.
+// tool, where fsbridge.js is loaded and either the page is cross-origin
+// isolated or fsbridge has its MessagePort bridge (fsbridge.serveAsync), which
+// the Go-built tools can use. Where that is missing the child runs on the page
+// thread instead — same result, same output, only a busy main thread.
 //
 // basename is open-coded: syscall sits below strings in the dependency graph.
 func offThread(proc js.Value, argv0 string) bool {
@@ -389,10 +391,18 @@ func offThread(proc js.Value, argv0 string) bool {
 	if !offThreadTools[base] {
 		return false
 	}
-	if !proc.Get("spawnWorker").Truthy() || !js.Global().Get("fsbridge").Truthy() {
+	return workerChildren(proc)
+}
+
+// workerChildren reports whether proc can start a child in a Worker that sees
+// this filesystem. bottle's proc/proc_js.go OffThreadAvailable and
+// cfg/buildp_js.go ask the same.
+func workerChildren(proc js.Value) bool {
+	fsbridge := js.Global().Get("fsbridge")
+	if !proc.Get("spawnWorker").Truthy() || !fsbridge.Truthy() {
 		return false
 	}
-	return js.Global().Get("crossOriginIsolated").Truthy()
+	return js.Global().Get("crossOriginIsolated").Truthy() || fsbridge.Get("serveAsync").Truthy()
 }
 
 func StartProcess(argv0 string, argv []string, attr *ProcAttr) (pid int, handle uintptr, err error) {
